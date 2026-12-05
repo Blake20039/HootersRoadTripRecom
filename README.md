@@ -21,6 +21,7 @@ copy of the game.
 | Memory card saves | not yet tested |
 | 100,000-frame unattended soak (attract/demo races) | passes: no unknown dispatch, no unsupported instruction |
 | Fullscreen | Alt+Enter / Ctrl+F (F11 not bound yet) |
+| Widescreen / ultrawide (16:9, 21:9, 32:9, fit) | experimental opt-in mod; races verified at 21:9 and 32:9 |
 | Platforms | Windows 10/11 x64 only so far; Linux / Steam Deck not attempted |
 
 Code coverage: every function the game ran in testing was compiled natively.
@@ -31,7 +32,8 @@ Known gaps: memory card saves untested, audio sync not compared against a
 reference, saves stored beside the exe rather than in `%APPDATA%`, F11 not
 bound, and part of the framework's unit-test suite fails on this Windows
 toolchain (see `AGENTS.md`). The framework submodule carries three build
-fixes for this toolchain on branch `feature/hooters-road-trip-support`.
+fixes for this toolchain and one widescreen feature on branch
+`feature/hooters-road-trip-support`.
 
 ## Requirements (Windows 10/11 x64)
 
@@ -124,6 +126,18 @@ Runtime command-line options (pass through `HootersRoadTrip.ps1`):
 
 Volume, internal resolution, filtering and similar settings live in the
 launcher and persist in `settings.toml` beside the executable.
+
+### Widescreen and ultrawide
+
+Off by default. In the launcher's **Mods** page, enable *Widescreen /
+Ultrawide* (Display group) and pick an aspect: `16:9`, `21:9` (default),
+`32:9`, or `fit` (follows the window). It applies from the next start.
+
+- Races render a genuinely wider 3D view (more of the track and scenery at the
+  sides), not a stretch.
+- Logos, movies and the 2D menus stay 4:3 and are pillarboxed.
+- The race HUD keeps its 4:3 positions, near the middle of the screen.
+- With the mod off the picture is unchanged, frame for frame.
 
 ## Contributing
 

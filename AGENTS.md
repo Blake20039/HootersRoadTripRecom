@@ -114,9 +114,49 @@ Framework fixes on `feature/hooters-road-trip-support`:
    fmt 9.1.0 consteval check breaks under clang 22 / C++20 header-only).
 3. `psxrecomp_sha256_file()` links `recomp-mod-core::hash` (psx_sha256.h
    needs `recomp_mod/sha256.h` since upstream d6c24832).
+4. New widescreen site kind `[[widescreen.cull.outside]]` (recompiler,
+   runtime, interpreter, `docs/config_schema.md`, test in
+   `ws_cull_screen_x_hi_codegen_test`): a signed `slt rd, inner, outer` that
+   means "outside the screen" is emitted as `inner + margin < outer` while
+   the view is wide, so geometry is only dropped once it leaves the widened
+   view. Exact at 4:3; guarded by the expected instruction word. Any
+   recompiler source change also needs the OpenBIOS emitter stamp refreshed
+   (`tools/regen_bios.sh --compare --config bios/OpenBIOS.toml`, with
+   `PSXRECOMP_BIOS_BUILD` set to a configured recompiler tree). Its byte
+   compare fails on this machine because system git has `core.autocrlf=true`
+   and checks the tracked `generated/OpenBIOS_*.c` out with CRLF: emit to a
+   scratch dir, confirm the files match line for line, copy them over, rerun
+   the compare, then `git checkout` the two `.c` files.
+
+### Widescreen / ultrawide
+
+- Opt-in mod `mods/preloaded/packages/hrt.enhancement.widescreen` (feature
+  `widescreen`, option `aspect` = 16:9 / 21:9 / 32:9 / fit, channel
+  experimental). Its trusted plugin `src/hrt_widescreen.c` (compiled through
+  `EXTRAS_SOURCES`) calls `psx_mod_set_fixed_display_aspect` (or the adaptive
+  form for `fit`) at activation. `game.toml` stays `aspect_ratio = "4:3"`.
+- `[widescreen] gte_game_mode = true`: frames that project through the GTE
+  (races) go native-wide; logos, FMV and 2D menus stay 4:3.
+- Side culling: the track/terrain grid renderer (0x80018458, 0x80018A40,
+  per-cell 0x8001924C) gives each projected vertex outcode bits
+  (`slt at,t2,zero` left, `slt at,s5,t2` right) and skips a cell whose
+  corners share a bit; without the `cull.outside` sites the wide view had
+  holes at both sides. Found by tracing indirect calls during a race with the
+  debug-server mod (`fntrace_arm target=0xFFFFFFFF`, `fntrace_dump`). The
+  libgs subdividing TMD renderer sites (0x80056B54–0x80058AEC) are listed as
+  well (proven by disassembly) but had no visible effect in tested races.
+- Verified: 21:9 (1120x480) and 32:9 (1706x480) races fill the full width with
+  a clean run report; with the mod off, 27 frames of a 16,000-frame race run
+  are byte-identical to the pre-widescreen capture.
+- Not done: the HUD stays at its 4:3 positions; 16:9 and `fit` not captured
+  separately (same code path, smaller margin).
+- Capture a wide run with `--capture-size 1120x480` (21:9) or `1706x480`
+  (32:9). Do not pass `--headless` when capturing. Feature selection for a run
+  lives in `build-release\mods\state.toml` (format_version 2).
 
 Known gaps / next steps:
-- Framework unit tests (recompiler tree, non-Release): 163 pass, 18 fail,
+- Framework unit tests (recompiler tree, non-Release; unchanged after the
+  widescreen work, whose own test passes): 163 pass, 18 fail,
   3 not buildable with lld-mingw (`ws_cull_edge_interp_test`,
   `draw_distance_interp_test`, `interp_load_delay_test`). Failures are not yet
   triaged; four are recompiler codegen tests (`aot_overlay_discovery`,

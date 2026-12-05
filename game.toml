@@ -43,7 +43,109 @@ overlay_cache = true
 
 [video]
 renderer = "opengl"
-aspect_ratio = "4:3"
+aspect_ratio = "4:3"   # widescreen is opt-in through the Mods page (hrt.enhancement.widescreen)
+
+# Used only when the widescreen mod selects a wider view; inert at 4:3.
+[widescreen]
+# Fully 3D game with no sprite-tag helper: a frame that projects vertices
+# through the GTE is gameplay (native-wide); a frame that projects none
+# (logos, FMV, 2D menus) stays 4:3.
+gte_game_mode = true
+
+# Screen-edge rejects that would leave holes at the sides of a wide view. Each
+# site is one signed `slt at, inner, outer` meaning "outside the 4:3 screen";
+# while wide it becomes inner + margin < outer, so a vertex has to be the live
+# margin further out. Exact at 4:3. Changing this list needs a regen.
+[widescreen.cull]
+outside = [
+  # Track/terrain grid renderer (0x80018458, 0x80018A40, per-cell 0x8001924C).
+  # Each projected vertex gets outcode bits: SX < 0 (left), SY < 0,
+  # s5 < SX (right), s4 < SY; a cell whose corners share a bit is skipped.
+  # Found by tracing a race: these run ~1000x per frame.
+  { address = "0x8001854C", expected = "0x0140082A" },  # left  slt at,t2,zero
+  { address = "0x80018564", expected = "0x02AA082A" },  # right slt at,s5,t2
+  { address = "0x800185BC", expected = "0x0140082A" },  # left
+  { address = "0x800185D4", expected = "0x02AA082A" },  # right
+  { address = "0x80018618", expected = "0x0140082A" },  # left
+  { address = "0x80018630", expected = "0x02AA082A" },  # right
+  { address = "0x80018B24", expected = "0x0140082A" },  # left
+  { address = "0x80018B40", expected = "0x02AA082A" },  # right
+  { address = "0x80018B9C", expected = "0x0140082A" },  # left
+  { address = "0x80018BB4", expected = "0x02AA082A" },  # right
+  { address = "0x80018BF8", expected = "0x0140082A" },  # left
+  { address = "0x80018C10", expected = "0x02AA082A" },  # right
+  { address = "0x80018CA4", expected = "0x0140082A" },  # left
+  { address = "0x80018CBC", expected = "0x02AA082A" },  # right
+  { address = "0x80019300", expected = "0x0140082A" },  # left
+  { address = "0x80019318", expected = "0x02AA082A" },  # right
+  # libgs subdividing TMD renderers (0x80056854..0x80058E00): a primitive is
+  # dropped when every vertex lies beyond OFX +/- width/2 (width read from
+  # memory). Same all-vertices chains, so every compare of each chain.
+  # cull block at 0x80056B54
+  { address = "0x80056B7C", expected = "0x030C082A" },  # right
+  { address = "0x80056B84", expected = "0x030D082A" },  # right
+  { address = "0x80056B8C", expected = "0x030E082A" },  # right
+  { address = "0x80056BA8", expected = "0x0198082A" },  # left
+  { address = "0x80056BB0", expected = "0x01B8082A" },  # left
+  { address = "0x80056BB8", expected = "0x01D8082A" },  # left
+  # cull block at 0x80056EC4
+  { address = "0x80056EEC", expected = "0x030C082A" },  # right
+  { address = "0x80056EF4", expected = "0x030D082A" },  # right
+  { address = "0x80056EFC", expected = "0x030E082A" },  # right
+  { address = "0x80056F18", expected = "0x0198082A" },  # left
+  { address = "0x80056F20", expected = "0x01B8082A" },  # left
+  { address = "0x80056F28", expected = "0x01D8082A" },  # left
+  # cull block at 0x800572C4
+  { address = "0x800572EC", expected = "0x030C082A" },  # right
+  { address = "0x800572F4", expected = "0x030D082A" },  # right
+  { address = "0x800572FC", expected = "0x030E082A" },  # right
+  { address = "0x80057318", expected = "0x0198082A" },  # left
+  { address = "0x80057320", expected = "0x01B8082A" },  # left
+  { address = "0x80057328", expected = "0x01D8082A" },  # left
+  # cull block at 0x800576D4
+  { address = "0x800576FC", expected = "0x030C082A" },  # right
+  { address = "0x80057704", expected = "0x030D082A" },  # right
+  { address = "0x8005770C", expected = "0x030E082A" },  # right
+  { address = "0x80057728", expected = "0x0198082A" },  # left
+  { address = "0x80057730", expected = "0x01B8082A" },  # left
+  { address = "0x80057738", expected = "0x01D8082A" },  # left
+  # cull block at 0x80057B84 (quads)
+  { address = "0x80057BB0", expected = "0x030C082A" },  # right
+  { address = "0x80057BB8", expected = "0x030D082A" },  # right
+  { address = "0x80057BC0", expected = "0x030E082A" },  # right
+  { address = "0x80057BC8", expected = "0x030F082A" },  # right
+  { address = "0x80057BE4", expected = "0x0198082A" },  # left
+  { address = "0x80057BEC", expected = "0x01B8082A" },  # left
+  { address = "0x80057BF4", expected = "0x01D8082A" },  # left
+  { address = "0x80057BFC", expected = "0x01F8082A" },  # left
+  # cull block at 0x80058004 (quads)
+  { address = "0x80058030", expected = "0x030C082A" },  # right
+  { address = "0x80058038", expected = "0x030D082A" },  # right
+  { address = "0x80058040", expected = "0x030E082A" },  # right
+  { address = "0x80058048", expected = "0x030F082A" },  # right
+  { address = "0x80058064", expected = "0x0198082A" },  # left
+  { address = "0x8005806C", expected = "0x01B8082A" },  # left
+  { address = "0x80058074", expected = "0x01D8082A" },  # left
+  { address = "0x8005807C", expected = "0x01F8082A" },  # left
+  # cull block at 0x80058524 (quads)
+  { address = "0x80058550", expected = "0x030C082A" },  # right
+  { address = "0x80058558", expected = "0x030D082A" },  # right
+  { address = "0x80058560", expected = "0x030E082A" },  # right
+  { address = "0x80058568", expected = "0x030F082A" },  # right
+  { address = "0x80058584", expected = "0x0198082A" },  # left
+  { address = "0x8005858C", expected = "0x01B8082A" },  # left
+  { address = "0x80058594", expected = "0x01D8082A" },  # left
+  { address = "0x8005859C", expected = "0x01F8082A" },  # left
+  # cull block at 0x80058A74 (quads)
+  { address = "0x80058AA0", expected = "0x030C082A" },  # right
+  { address = "0x80058AA8", expected = "0x030D082A" },  # right
+  { address = "0x80058AB0", expected = "0x030E082A" },  # right
+  { address = "0x80058AB8", expected = "0x030F082A" },  # right
+  { address = "0x80058AD4", expected = "0x0198082A" },  # left
+  { address = "0x80058ADC", expected = "0x01B8082A" },  # left
+  { address = "0x80058AE4", expected = "0x01D8082A" },  # left
+  { address = "0x80058AEC", expected = "0x01F8082A" },  # left
+]
 
 [controller]
 default_mode = "digital"
