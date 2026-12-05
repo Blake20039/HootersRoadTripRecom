@@ -126,5 +126,11 @@ Known gaps / next steps:
   is a 128 KB raw `.mcd` under `%APPDATA%\hooters-road-trip-recomp\`.
 - F11 fullscreen not bound (Alt+Enter and Ctrl+F are).
 - Audio sync not checked by ear or against a reference emulator.
-- No remotes yet: the framework branch needs a fork to push to, and this repo
-  needs a remote. Linux / Steam Deck not attempted.
+- Linux / Steam Deck not attempted.
+
+## Remotes
+
+- Framework submodule: `origin` = fork https://github.com/Blake20039/psxrecomp
+  (branch `feature/hooters-road-trip-support`, which `.gitmodules` tracks),
+  `upstream` = https://github.com/RetroPortingToolKit/psxrecomp. Push framework
+  commits to `origin` before committing a new submodule pointer here.
