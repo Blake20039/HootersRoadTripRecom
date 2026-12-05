@@ -1,0 +1,56 @@
+# Autofilled by tools/new_project_layout/probe_disc.py from your legal dump.
+# Review before shipping. Runtime quirks / overlay seeds still need hand work.
+
+[game]
+name = "HootersRoadTrip"
+id = "SLUS-01394"
+players = 1
+exe = "disc/SLUS_013.94"
+# Your own disc image. scripts/setup.ps1 records its real location in disc.cfg
+# beside the game (gitignored) and HootersRoadTrip.ps1 passes it as --disc.
+disc = "disc/game.cue"
+load_address = "0x80010000"
+entry_pc = "0x80072C24"
+text_size = "0x00076800"
+stack_base = "0x801FFFF0"
+
+# Digests are for data Track 01 (first BINARY FILE / TRACK 01).
+[prepare_disc]
+out_dir = "disc"
+bin_name = "Hooters - Road Trip (USA).bin"
+cue_name = "Hooters - Road Trip (USA).cue"
+boot_exe = "SLUS_013.94"
+known_sizes = [295074864]
+known_md5 = [
+  "73e662fd03c8ae21a5edd2390e0c1bd9",
+]
+known_sha1 = [
+  "6baf0e0ced8dc258122ea7fe87e375217c53c377",
+]
+known_crc32 = [
+  "4d0865f5",
+]
+
+[recompiler]
+seeds = "seeds/ghidra_funcs.txt"
+out_dir = "generated"
+strict = true
+
+[runtime]
+window_title = "HootersRoadTrip Recompiled"
+memcard_dir = "saves"
+overlay_cache = true
+
+[video]
+renderer = "opengl"
+aspect_ratio = "4:3"
+
+[controller]
+default_mode = "digital"
+
+# Online mount gate: digests + track count + optional TOC fingerprint
+# (see docs/NETPLAY.md).
+[netplay]
+require_cue = true
+required_tracks = 1
+required_disc_fp = "1f7d948296c1173486a2d1a342cef32c16787d22efa743940c9eaf72c4e6b56a"

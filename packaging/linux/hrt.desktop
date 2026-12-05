@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=HootersRoadTrip
+Exec=HootersRoadTrip_Recompiled
+Icon=hrt
+Categories=Game;
+Terminal=false

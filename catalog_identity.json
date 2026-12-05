@@ -1,0 +1,48 @@
+{
+  "format_version": 1,
+  "game": {
+    "name": "HootersRoadTrip",
+    "id": "SLUS-01394",
+    "boot_exe": "SLUS_013.94"
+  },
+  "marketing": {
+    "description": "",
+    "publisher": "",
+    "year": "",
+    "region": "USA",
+    "players": 1
+  },
+  "rom_identity": {
+    "cue_name": "Hooters - Road Trip (USA).cue",
+    "bin_name": "Hooters - Road Trip (USA).bin",
+    "track_counts": [
+      1
+    ],
+    "require_cue": true,
+    "data_track": {
+      "size": 295074864,
+      "md5": "73e662fd03c8ae21a5edd2390e0c1bd9",
+      "sha1": "6baf0e0ced8dc258122ea7fe87e375217c53c377",
+      "crc32": "4d0865f5"
+    },
+    "disc_fp": "1f7d948296c1173486a2d1a342cef32c16787d22efa743940c9eaf72c4e6b56a"
+  },
+  "exe": {
+    "load_address": "0x80010000",
+    "entry_pc": "0x80072C24",
+    "text_size": "0x00076800",
+    "stack_base": "0x801FFFF0"
+  },
+  "seeds": {
+    "count": 917,
+    "source": "boot_exe_jal"
+  },
+  "warnings": [
+    "cue has only 1 TRACK \u2014 Track-01-only dumps fail multi-track netplay/catalog gates; prefer a full Redump cue."
+  ],
+  "notes": [
+    "entry_pc/load_address/text_size/stack_base taken from PS-X EXE header.",
+    "seeds are first-pass boot-EXE JAL targets (+ entry); expect to grow as overlays / runtime paths are discovered.",
+    "required_disc_fp is psxrecomp-toc-v1 (matches runtime DiscIdentity)."
+  ]
+}
