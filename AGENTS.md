@@ -168,6 +168,22 @@ Known gaps / next steps:
 - Audio sync not checked by ear or against a reference emulator.
 - Linux / Steam Deck not attempted.
 
+## Releases
+
+A release is a Windows build kit with no game code or data (ported from the
+Bubsy 3D / Eggs of Steel kits). `scripts/package_kit.py` zips the tracked
+files of this repo and its submodules plus `packaging/kit/` into
+`dist/HootersRoadTrip-<VERSION>-windows-kit.zip`, and refuses disc images,
+`SLUS_013.94`, `GAME.DAT`/`ENDLINK.DAT` and files over 16 MB.
+`.github/workflows/release.yml` runs it on a `v*` tag (which must equal
+`v<VERSION>`) and publishes a GitHub Release; a manual run only uploads an
+artifact. Players run `Build Hooters Road Trip.bat` → `scripts/install.ps1`
+(pinned toolchain download, SHA-256 checked; disc picker; `setup.ps1`;
+`make_play_folder.ps1` → `HootersRoadTrip\`; shortcut with
+`--memcard-dir %APPDATA%\hooters-road-trip-recomp`). `setup.ps1` needs no Git
+when the submodules are present (it falls back to the toolchain's busybox
+bash). To release: bump `VERSION`, commit, push, then push tag `v<VERSION>`.
+
 ## Remotes
 
 - Framework submodule: `origin` = fork https://github.com/Blake20039/psxrecomp
