@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Extract the executables this port recompiles from the user's own disc image.
 
-Resolves a .cue to its data track, walks the ISO9660 filesystem, reads
+Resolves a .cue to its data track (or reads a .chd through the framework's
+libchdr reader), walks the ISO9660 filesystem, reads
 SYSTEM.CNF for the boot executable, and copies out the boot EXE plus every
 other file that carries a PS-X EXE header. Prints one line per file:
     <name> <sha1> <size>
@@ -83,14 +84,51 @@ class Iso:
                 out.append((full, elba, esz))
 
 
+class ChdIso(Iso):
+    """The data track of a .chd, read through psxrecomp/tools/psx_chd.py."""
+
+    def __init__(self, path: Path, framework: Path):
+        sys.path.insert(0, str(framework / "tools"))
+        import psx_chd  # the framework's own module, not one from the disc
+        lib = psx_chd.find_libchdr(Path.cwd(), framework)
+        if lib is None:
+            sys.exit("extract_disc: " + psx_chd.unsupported_message(path))
+        try:
+            self.psx_chd, self.chd = psx_chd, psx_chd.ChdDisc(path, psx_chd.LibChdr(lib))
+            track = self.chd.tracks[0]
+            if track.is_audio:
+                sys.exit(f"extract_disc: track 1 of {path} is not a data track")
+            self.track = self.chd.read_track(track)
+        except psx_chd.ChdError as exc:
+            sys.exit(f"extract_disc: {exc}")
+        self.off = 24 if track.cue_mode == "MODE2/2352" else 16
+
+    def sector(self, lba: int) -> bytes:
+        at = lba * RAW + self.off
+        return self.track[at:at + 2048]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("cue", type=Path)
-    ap.add_argument("--out", type=Path, required=True, help="output directory (gitignored)")
+    ap.add_argument("cue", type=Path, help=".cue or .chd")
+    ap.add_argument("--out", type=Path, help="output directory (gitignored)")
+    ap.add_argument("--framework", type=Path, help="psxrecomp tree (needed for a .chd)")
+    ap.add_argument("--track-sha1", action="store_true",
+                    help="only print the SHA-1 of a .chd's data track, as its .bin would have")
     args = ap.parse_args()
+    if not args.track_sha1 and not args.out:
+        ap.error("--out is required")
 
-    bin_path, ss, off = data_track(args.cue)
-    iso = Iso(bin_path, ss, off)
+    if args.cue.suffix.lower() == ".chd":
+        if not args.framework:
+            ap.error("--framework is required for a .chd")
+        iso = ChdIso(args.cue, args.framework)
+        if args.track_sha1:
+            print(hashlib.sha1(iso.track).hexdigest())
+            return 0
+    else:
+        bin_path, ss, off = data_track(args.cue)
+        iso = Iso(bin_path, ss, off)
     files = iso.files()
     by_name = {f[0].upper(): f for f in files}
 

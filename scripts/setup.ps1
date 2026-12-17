@@ -3,12 +3,17 @@
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 "C:\path\Hooters - Road Trip (USA).cue"
 #
+# The disc image is a .cue (with its .bin beside it) or a .chd.
+# Exit codes: 0 built, 1 failed, 3 the disc image is missing, damaged or not
+# the known release (scripts\install.ps1 asks for another one).
+#
 # Environment:
 #   PSXRECOMP_TOOLCHAIN_DIR  RetroPorting cmake-clang toolchain (default %USERPROFILE%\retcomm-toolchain)
 #   PSXRECOMP_FRAMEWORK      use another psxrecomp tree instead of the psxrecomp/ submodule
 #   JOBS                     build parallelism (default: one job per 4 GB of RAM, capped at cores)
 #   HRT_SKIP_VERIFY=1        skip SHA-1 checks (other disc revisions; untested)
 #   BUILD_DIR                build directory (default build-release; gitignored)
+#   HRT_PROGRESS=1           print "progress <0-1> <text>" lines (RecompLauncher's setup step)
 [CmdletBinding()]
 param([Parameter(Mandatory = $true)][string]$Cue)
 
@@ -21,7 +26,11 @@ $KnownTrackSha1 = "6baf0e0ced8dc258122ea7fe87e375217c53c377"
 $KnownExeSha1 = @{ "SLUS_013.94" = "8505d75a1987b815b7fdad5fe9370b3fcbaa6784" }
 
 function Step([string]$m) { Write-Host "== $m ==" -ForegroundColor Cyan }
+function Progress([double]$at, [string]$m) {
+    if ($env:HRT_PROGRESS -eq "1") { [Console]::Out.WriteLine(("progress {0} {1}" -f $at.ToString([Globalization.CultureInfo]::InvariantCulture), $m)) }
+}
 function Fail([string]$m) { Write-Host "setup: $m" -ForegroundColor Red; exit 1 }
+function FailDisc([string]$m) { Write-Host "setup: $m" -ForegroundColor Red; exit 3 }
 function Run([string]$exe, [string[]]$argv) {
     & $exe @argv
     if ($LASTEXITCODE -ne 0) { Fail "$exe $($argv -join ' ') exited $LASTEXITCODE" }
@@ -43,12 +52,6 @@ $env:RETCOMM_PYTHON = "$tc\python\python.exe"
 $env:PYTHONHOME = $null; $env:PYTHONPATH = $null; $env:PYTHONNOUSERSITE = "1"
 $env:ZLIB_ROOT = "$tc\deps"; $env:SDL3_DIR = "$tc\deps\lib\cmake\SDL3"
 $Python = "$tc\python\python.exe"
-# bash runs the framework's build scripts: Git for Windows' bash if installed,
-# else the toolchain's busybox one (release kits need no Git install).
-if (-not (Get-Command bash -ErrorAction SilentlyContinue) -and (Test-Path "$tc\busybox\bin\bash.exe")) {
-    $env:Path = "$env:Path;$tc\busybox\bin"
-}
-if (-not (Get-Command bash -ErrorAction SilentlyContinue)) { Fail "bash not found (install Git for Windows)" }
 
 $jobs = $env:JOBS
 if (-not $jobs) {
@@ -71,45 +74,65 @@ if ($env:PSXRECOMP_FRAMEWORK) {
         Run git @("-C", $Root, "submodule", "update", "--init", "--recursive")
     }
 }
-Run bash @("$Fw/tools/ci/build_emitters.sh".Replace("\", "/"), "--jobs", "$jobs")
+Progress 0.2 "Building the recompiler"
+# The recompiler itself, as the framework's tools/ci/build_emitters.sh builds
+# it, but without bash: players may not have Git, the toolchain's busybox bash
+# cannot run that script, and Git's bash hands CMake /e/... paths when a folder
+# name starts with "~".
+$tcFwd = $tc.Replace("\", "/")
+Run "$tc\bin\cmake.exe" @("-S", "$Fw\recompiler".Replace("\", "/"), "-B", "build-recompiler", "-G", "Ninja",
+    "-DCMAKE_BUILD_TYPE=Release", "-DPSXRECOMP_STATIC_CLI=ON",
+    "-DCMAKE_C_COMPILER=$tcFwd/bin/clang.exe", "-DCMAKE_CXX_COMPILER=$tcFwd/bin/clang++.exe")
+Run "$tc\bin\cmake.exe" @("--build", "build-recompiler", "--target", "psxrecomp-game", "psxrecomp-bios", "-j$jobs")
 
 # --- disc -----------------------------------------------------------------
 Step "Disc"
-if (-not (Test-Path -LiteralPath $Cue)) { Fail "cue not found: $Cue" }
+Progress 0.3 "Checking your disc image"
+if (-not (Test-Path -LiteralPath $Cue)) { FailDisc "disc image not found: $Cue" }
 $CueAbs = (Resolve-Path -LiteralPath $Cue).Path
-$trackLine = Select-String -LiteralPath $CueAbs -Pattern 'FILE\s+"(.+)"' | Select-Object -First 1
-if (-not $trackLine) { Fail "no FILE line in $CueAbs" }
-$Bin = Join-Path (Split-Path -Parent $CueAbs) $trackLine.Matches[0].Groups[1].Value
-if (-not (Test-Path -LiteralPath $Bin)) { Fail "data track missing: $Bin" }
-
 $skip = $env:HRT_SKIP_VERIFY -eq "1"
+$extract = @("-I", (Join-Path $PSScriptRoot "extract_disc.py"), $CueAbs)
+if ($CueAbs -match '\.chd$') {
+    # A .chd is read through the libchdr the recompiler tree builds.
+    Run "$tc\bin\cmake.exe" @("--build", (Join-Path $Root "build-recompiler"), "--target", "chdr", "-j", "$jobs")
+    $extract += @("--framework", $Fw)
+    $trackHash = { $h = & $Python @extract --track-sha1; if ($LASTEXITCODE -ne 0) { FailDisc "could not read $CueAbs" }; "$h".Trim() }
+} else {
+    $trackLine = Select-String -LiteralPath $CueAbs -Pattern 'FILE\s+"(.+)"' | Select-Object -First 1
+    if (-not $trackLine) { FailDisc "no FILE line in $CueAbs" }
+    $Bin = Join-Path (Split-Path -Parent $CueAbs) $trackLine.Matches[0].Groups[1].Value
+    if (-not (Test-Path -LiteralPath $Bin)) { FailDisc "data track missing: $Bin" }
+    $trackHash = { (Get-FileHash -LiteralPath $Bin -Algorithm SHA1).Hash.ToLower() }
+}
 if (-not $skip) {
     Write-Host "  hashing data track (SHA-1)..."
-    $h = (Get-FileHash -LiteralPath $Bin -Algorithm SHA1).Hash.ToLower()
-    if ($h -ne $KnownTrackSha1) { Fail "data track SHA-1 $h is not the known USA retail release ($KnownTrackSha1). Set HRT_SKIP_VERIFY=1 to try anyway." }
+    $h = & $trackHash
+    if ($h -ne $KnownTrackSha1) { FailDisc "data track SHA-1 $h is not the known USA retail release ($KnownTrackSha1). Set HRT_SKIP_VERIFY=1 to try anyway." }
     Write-Host "  data track OK"
 }
 
 Step "Extract executables"
 $DiscDir = Join-Path $Root "disc"
-$lines = & $Python -I (Join-Path $PSScriptRoot "extract_disc.py") $CueAbs --out $DiscDir
-if ($LASTEXITCODE -ne 0) { Fail "extract_disc.py failed" }
+$lines = & $Python @extract --out $DiscDir
+if ($LASTEXITCODE -ne 0) { FailDisc "extract_disc.py failed" }
 foreach ($l in $lines) {
     Write-Host "  $l"
     $parts = $l -split ' '
     if ($parts[0] -eq "boot") { continue }
     $want = $KnownExeSha1[$parts[0]]
     if ($skip) { continue }
-    if (-not $want) { Fail "unexpected executable $($parts[0]) on disc; set HRT_SKIP_VERIFY=1 to continue" }
-    if ($parts[1] -ne $want) { Fail "$($parts[0]) SHA-1 $($parts[1]) != $want" }
+    if (-not $want) { FailDisc "unexpected executable $($parts[0]) on disc; set HRT_SKIP_VERIFY=1 to continue" }
+    if ($parts[1] -ne $want) { FailDisc "$($parts[0]) SHA-1 $($parts[1]) != $want" }
 }
 
 # --- recompile ------------------------------------------------------------
 Step "Recompile (generate)"
+Progress 0.35 "Recompiling the game code from your disc"
 Run $Python @("$Fw\psxrecomp_cli.py", "generate", "--config", "game.toml", "--project-root", ".", "--disc", $CueAbs)
 
 # --- build ----------------------------------------------------------------
 Step "Build ($jobs jobs) -> $BuildDir"
+Progress 0.45 "Building the game (the longest part)"
 $rebuild = @("$Fw\psxrecomp_cli.py", "rebuild", "--config", "game.toml", "--project-root", ".", "--build-dir", $BuildDir, "--no-pgo")
 if ($env:PSXRECOMP_FRAMEWORK) { $rebuild += @("--cmake-extra", "-DPSXRECOMP_ROOT=$Fw") }
 Run $Python $rebuild
