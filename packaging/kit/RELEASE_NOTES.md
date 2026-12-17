@@ -6,7 +6,11 @@
 
 Git and other installs are not needed. Updating: see `START_HERE.txt` to keep your settings.
 
-**New**
+**New in 0.1.2**
+
+- The build works in folders with accented or non-English letters (for example `C:\Users\José`).
+
+**New in 0.1.1**
 
 - [RecompLauncher](https://recomplauncher.com) support: pick your disc, it builds the game, and Play starts it. There, memory cards are kept in the game's `recompdata\saves` folder; to bring cards from `%APPDATA%\hooters-road-trip-recomp`, copy `card1.mcd` and `card2.mcd` into it.
 - `.chd` disc images work as well as `.cue` + `.bin`.
