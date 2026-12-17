@@ -20,6 +20,9 @@ param([Parameter(Mandatory = $true)][string]$Cue)
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
+# CMake writes long build commands to UTF-8 .bat files, and cmd reads those in the
+# console's code page: without this the build fails in folders with accented letters.
+try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch { }
 
 # Known retail release: Hooters Road Trip (USA), SLUS-01394.
 $KnownTrackSha1 = "6baf0e0ced8dc258122ea7fe87e375217c53c377"
