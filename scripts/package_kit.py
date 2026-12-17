@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package the Windows build kit: dist/HootersRoadTrip-<version>-windows-kit.zip.
+"""Package the Windows build kit: dist/HootersRoadTrip-<version>-Windows-x64-kit.zip.
 
 The kit is this repository and all of its submodules, tracked files only
 (git ls-files --recurse-submodules), plus the player-facing files from
@@ -13,6 +13,7 @@ recompiled and built on their PC by "Build Hooters Road Trip.bat"
 Fails if a submodule is not checked out, or if any file looks like game data.
 """
 import argparse
+import hashlib
 import os
 import re
 import subprocess
@@ -40,6 +41,12 @@ MAX_FILE = 16 * 1024 * 1024
 # CMake..."). A fixed date in the past avoids that and makes the zip
 # reproducible.
 ENTRY_TIME = (2000, 1, 1, 0, 0, 0)
+
+
+# Files that do not change the built game. The rest make up the "build" line of
+# kit-version.txt: scripts/install.ps1 -Prepare builds again only when it changes.
+NOT_BUILT = re.compile(r"^(VERSION|[^/]*\.md|recomplauncher\.json|\.recomp\.json|\.git[^/]*|\.github/.*|packaging/.*"
+                       r"|scripts/(package_kit\.py|install\.ps1|install-hooks\.ps1|hooks/.*))$")
 
 
 def add(z, arcname, data, mode=0o644):
@@ -91,22 +98,29 @@ def main():
     if bad:
         sys.exit("package_kit: refusing to ship:\n  " + "\n  ".join(bad))
 
+    if "recomplauncher.json" not in files:
+        sys.exit("package_kit: recomplauncher.json is not tracked; every release ships it")
+
     rev = {"HootersRoadTripRecom": git("rev-parse", "HEAD").strip()}
     for l in git("submodule", "status", "--recursive").splitlines():
         sha, path = l[1:].split()[:2]
         rev[path] = sha
 
-    name = f"HootersRoadTrip-{version}-windows-kit"
+    name = f"HootersRoadTrip-{version}-Windows-x64-kit"
     os.makedirs(a.out, exist_ok=True)
     out = os.path.join(a.out, name + ".zip")
     tmp = out + ".part"
     n = 0
+    build = hashlib.sha256()
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for f in files:
             p = os.path.join(ROOT, f)
             if os.path.islink(p) or not os.path.isfile(p):
                 continue  # submodule gitlinks and deleted-but-tracked paths
-            add(z, f"{name}/{f}", open(p, "rb").read(), os.stat(p).st_mode)
+            data = open(p, "rb").read()
+            add(z, f"{name}/{f}", data, os.stat(p).st_mode)
+            if not NOT_BUILT.match(f):
+                build.update(f"{f}\0{hashlib.sha256(data).hexdigest()}\n".encode())
             n += 1
         for src, dst in KIT_FILES.items():
             data = open(os.path.join(ROOT, "packaging", "kit", src), "rb").read()
@@ -116,7 +130,8 @@ def main():
             add(z, f"{name}/{dst}", data)
         add(z, f"{name}/kit-version.txt",
                    f"Hooters Road Trip Recompiled {version}\r\n" +
-                   "".join(f"{k} {v}\r\n" for k, v in rev.items()))
+                   "".join(f"{k} {v}\r\n" for k, v in rev.items()) +
+                   f"build {build.hexdigest()}\r\n")
     os.replace(tmp, out)
     print(f"{out}  ({n} files, {os.path.getsize(out) / 1048576:.1f} MB)")
 
