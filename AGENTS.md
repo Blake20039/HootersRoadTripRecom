@@ -57,7 +57,9 @@ project.
   `%USERPROFILE%\retcomm-toolchain` (llvm-mingw clang 22, CMake 3.31, Ninja,
   Python 3.12, SDL3). Put its `bin` **first** on `PATH` (see
   `psxrecomp/docs/WINDOWS_TOOLCHAIN_TRAPS.md`). It ships no `ctest`.
-- Git for Windows provides the `bash` used by `psxrecomp/tools/ci/build_emitters.sh`.
+- `scripts/setup.ps1` builds the recompiler with CMake directly, not through
+  `psxrecomp/tools/ci/build_emitters.sh`: the toolchain's busybox bash cannot
+  run that script, and Git's bash breaks paths with a folder starting with `~`.
 - The game exe is a GUI-subsystem program: PowerShell's `&` returns
   immediately. Use `Start-Process -Wait -PassThru` (with
   `-RedirectStandardOutput/-Error`) to wait for it and get its exit code.
@@ -173,7 +175,7 @@ Known gaps / next steps:
 A release is a Windows build kit with no game code or data (ported from the
 Bubsy 3D / Eggs of Steel kits). `scripts/package_kit.py` zips the tracked
 files of this repo and its submodules plus `packaging/kit/` into
-`dist/HootersRoadTrip-<VERSION>-windows-kit.zip`, and refuses disc images,
+`dist/HootersRoadTrip-<VERSION>-Windows-x64-kit.zip`, and refuses disc images,
 `SLUS_013.94`, `GAME.DAT`/`ENDLINK.DAT` and files over 16 MB.
 `.github/workflows/release.yml` runs it on a `v*` tag (which must equal
 `v<VERSION>`) and publishes a GitHub Release; a manual run only uploads an
@@ -181,8 +183,31 @@ artifact. Players run `Build Hooters Road Trip.bat` → `scripts/install.ps1`
 (pinned toolchain download, SHA-256 checked; disc picker; `setup.ps1`;
 `make_play_folder.ps1` → `HootersRoadTrip\`; shortcut with
 `--memcard-dir %APPDATA%\hooters-road-trip-recomp`). `setup.ps1` needs no Git
-when the submodules are present (it falls back to the toolchain's busybox
-bash). To release: bump `VERSION`, commit, push, then push tag `v<VERSION>`.
+or bash when the submodules are present. To release: bump `VERSION`, commit,
+push, then push tag `v<VERSION>`.
+
+## RecompLauncher
+
+`recomplauncher.json` (schema: https://recomplauncher.com/schema/recomplauncher.json,
+guide: https://github.com/elripalda/RecompLauncher/blob/main/docs/DEVELOPERS.md)
+ships at the top of every kit; `package_kit.py` refuses to build one without
+it. Keep its `settings` in step with the keys in `settings.toml`.
+
+- Setup step: `Build Hooters Road Trip.bat -Prepare -Cue <disc>` ->
+  `scripts/install.ps1 -Prepare`. Prints `progress`/`wrong-input` lines, asks
+  nothing, writes only inside the kit folder. `setup.ps1` exits 3 for a wrong
+  disc. `HootersRoadTrip\prepared.txt` records the finished build.
+- `kit-version.txt` has a `build <sha256>` line over the files that go into
+  the game (`NOT_BUILT` in `package_kit.py` lists the rest). When it changes,
+  `-Prepare` deletes `build-release`, `build-recompiler` and `generated`
+  first: all kit files carry the same old date, so Ninja would keep stale
+  objects after an in-place update.
+- Start: `--no-launcher`, cards in `{data}/saves`. The framework follows
+  `RECOMPLAUNCHER=1` (no toolchain update check), `RECOMPLAUNCHER_DATA`
+  (caches in `cache/`, run reports in `logs/`) and
+  `RECOMPLAUNCHER_MODE=bigpicture` (Game Mode: full screen).
+- Widescreen is not a launcher setting: `mods/state.toml` keeps it in a
+  `[[feature]]` array, which the launcher's line editor cannot address.
 
 ## Remotes
 
