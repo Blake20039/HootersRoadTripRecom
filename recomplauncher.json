@@ -1,0 +1,99 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Hooters Road Trip Recompiled",
+  "repo": "Blake20039/HootersRoadTripRecom",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Your Hooters - Road Trip (USA) disc image, serial SLUS-01394: the .cue file with its .bin beside it, or a .chd",
+      "help": "The game is built from it on this PC, and it reads the disc image while you play, so keep the file where it is.",
+      "formats": [{ "type": "file", "extensions": ["cue", "chd"] }],
+      "check": { "ids": ["SLUS-01394"] },
+      "dumps": [{ "name": "USA", "size": 295074864, "crc32": "4d0865f5" }]
+    }
+  ],
+  "prepare": {
+    "program": ["Build Hooters Road Trip.bat"],
+    "args": ["-Prepare", "-Cue", "{input:game}"],
+    "label": "Building the game from your disc (a few minutes; the first time downloads about 200 MB of build tools)",
+    "done": ["{install}/HootersRoadTrip/HootersRoadTrip_Recompiled.exe", "{install}/HootersRoadTrip/prepared.txt"]
+  },
+  "start": {
+    "program": ["HootersRoadTrip/HootersRoadTrip_Recompiled.exe"],
+    "args": ["--disc", "{input:game}", "--memcard-dir", "{data}/saves", "--no-launcher"],
+    "env": { "RECOMP_UI_KEYBOARD_PROFILES_DIR": "{data}/keyboard-profiles" }
+  },
+  "saves": [
+    "{data}/saves",
+    "{data}/keyboard-profiles",
+    "{install}/HootersRoadTrip/settings.toml",
+    "{install}/HootersRoadTrip/keybinds.ini",
+    "{install}/HootersRoadTrip/input.ini",
+    "{install}/HootersRoadTrip/mods/state.toml"
+  ],
+  "config": [
+    {
+      "id": "main",
+      "format": "toml",
+      "file": [{ "path": "{install}/HootersRoadTrip/settings.toml" }],
+      "new": { "settings_format": "2" }
+    }
+  ],
+  "settings": [
+    {
+      "id": "window",
+      "label": "Window",
+      "group": "Display",
+      "help": "Alt+Enter switches while you play.",
+      "choices": [
+        { "label": "Windowed", "set": { "video/fullscreen": "0" } },
+        { "label": "Borderless", "set": { "video/fullscreen": "1" } },
+        { "label": "Fullscreen", "set": { "video/fullscreen": "2" } }
+      ],
+      "defaults": { "video/fullscreen": "0" }
+    },
+    {
+      "id": "vsync",
+      "label": "V-Sync",
+      "group": "Display",
+      "help": "Stops tearing. Adaptive turns it off when the game runs late.",
+      "choices": [
+        { "label": "On", "set": { "video/vsync": "\"on\"" } },
+        { "label": "Adaptive", "set": { "video/vsync": "\"adaptive\"" } },
+        { "label": "Off", "set": { "video/vsync": "\"off\"" } }
+      ],
+      "defaults": { "video/vsync": "\"on\"" }
+    },
+    {
+      "id": "volume",
+      "label": "Volume",
+      "group": "Sound",
+      "slider": { "key": "audio/volume", "min": 0, "max": 100, "step": 5, "format": "%.0f" },
+      "defaults": { "audio/volume": "100" }
+    },
+    {
+      "id": "own_launcher",
+      "label": "Hooters Road Trip's own launcher",
+      "group": "Game",
+      "in": "args",
+      "help": "Its window has controls, more video options and mods, including widescreen and ultrawide. Skipped, Play goes straight into the game.",
+      "choices": [
+        { "label": "Skip it", "args": [] },
+        { "label": "Show it", "args": ["--launcher"] }
+      ]
+    }
+  ],
+  "folders": {
+    "game": [{ "path": "{install}/HootersRoadTrip" }],
+    "saves": [{ "path": "{data}/saves" }],
+    "mods": [{ "path": "{install}/HootersRoadTrip/mods" }],
+    "logs": [{ "path": "{data}/logs" }]
+  },
+  "actions": [
+    { "id": "saves", "label": "Open Memory Cards Folder", "open": "saves" },
+    { "id": "mods", "label": "Open Mods Folder", "open": "mods" }
+  ],
+  "system": { "windows": { "version": "10" } }
+}

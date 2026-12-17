@@ -110,6 +110,8 @@ starvation_dump.jsonl
 # disc_probe*.json stay local: they record the machine's disc path.
 !/disc_set.json
 !/.recomp.json
+# RecompLauncher profile, shipped at the top of the release kit.
+!/recomplauncher.json
 
 # Release kit (scripts/install.ps1, scripts/make_play_folder.ps1)
 # Play folder: code compiled from your disc, never committed or shared.
